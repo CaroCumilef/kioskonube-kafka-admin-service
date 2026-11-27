@@ -1,0 +1,63 @@
+spring:
+  application:
+    name: kioskonube-kafka-admin-service
+
+  kafka:
+    # Brokers del clúster levantado con Docker Compose (3 brokers)
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    admin:
+      auto-create: true          # crea al iniciar los tópicos declarados abajo si no existen
+      fail-fast: false
+      properties:
+        request.timeout.ms: 15000
+        default.api.timeout.ms: 20000
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${COGNITO_ISSUER:https://cognito-idp.us-east-1.amazonaws.com/us-east-1_fWu8FjuqE}
+
+server:
+  port: 8089
+
+# ---------------------------------------------------------------
+# Tópicos de KioskoNube: parámetros de administración por flujo de datos
+#   - 3 particiones: paralelismo (hasta 3 consumidores por grupo)
+#   - 3 réplicas + min.insync.replicas=2: tolera la caída de 1 broker sin perder datos
+#   - retention.ms distinto según la necesidad de cada flujo
+# ---------------------------------------------------------------
+kioskonube:
+  kafka:
+    timeout-segundos: 15
+    topicos:
+      - nombre: kioskonube.navegacion
+        particiones: 3
+        replicas: 3
+        configuraciones:
+          "[retention.ms]": "604800000"        # 7 días: clickstream reciente para recomendaciones
+          "[cleanup.policy]": "delete"
+          "[min.insync.replicas]": "2"
+          "[max.message.bytes]": "1048576"
+      - nombre: kioskonube.pagos
+        particiones: 3
+        replicas: 3
+        configuraciones:
+          "[retention.ms]": "2592000000"       # 30 días: auditoría de pagos y alertas de fraude
+          "[cleanup.policy]": "delete"
+          "[min.insync.replicas]": "2"
+          "[max.message.bytes]": "1048576"
+      - nombre: kioskonube.navegacion.DLT
+        particiones: 3
+        replicas: 3
+        configuraciones:
+          "[retention.ms]": "1209600000"       # 14 días para revisar eventos fallidos
+          "[cleanup.policy]": "delete"
+          "[min.insync.replicas]": "2"
+      - nombre: kioskonube.pagos.DLT
+        particiones: 3
+        replicas: 3
+        configuraciones:
+          "[retention.ms]": "1209600000"
+          "[cleanup.policy]": "delete"
+          "[min.insync.replicas]": "2"
